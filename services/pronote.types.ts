@@ -67,3 +67,21 @@ export type FetchPayload = {
   start?: string;
   end?: string;
 };
+
+export type LoginResponse = {
+  session_id: string;
+  expires_at?: string;
+};
+
+export type FetchWithSessionPayload = {
+  session_id: string;
+  days?: number;
+  start?: string;
+  end?: string;
+  username?: string;
+  password?: string;
+};
+
+export type CachedPayload = FetchResponse & {
+  cachedAt: string;
+};

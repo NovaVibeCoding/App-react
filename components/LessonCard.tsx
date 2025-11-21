@@ -1,8 +1,8 @@
 import { View, StyleSheet, Pressable } from "react-native";
 import { Text } from "../ui/Text";
-import { theme } from "../theme";
 import { MapPin, User } from "lucide-react-native";
 import type { Lesson } from "../services/pronote.types";
+import { useDynamicSubjectColor } from "../utils/getDynamicSubjectColor";
 
 type LessonCardProps = {
   lesson: Lesson;
@@ -10,7 +10,7 @@ type LessonCardProps = {
 };
 
 export default function LessonCard({ lesson, onPress }: LessonCardProps) {
-  const bgColor = getSubjectColor(lesson.subjectLabel);
+  const bgColor = useDynamicSubjectColor(lesson.subjectLabel);
   const duration = calculateDuration(lesson.start, lesson.end);
 
   const content = (
@@ -60,17 +60,7 @@ export default function LessonCard({ lesson, onPress }: LessonCardProps) {
   return <>{content}</>;
 }
 
-function getSubjectColor(subject: string): string {
-  const lower = subject.toLowerCase();
-  if (lower.includes("physique") || lower.includes("chimie")) return theme.colors.subjects.physics;
-  if (lower.includes("math")) return theme.colors.subjects.math;
-  if (lower.includes("anglais") || lower.includes("english")) return theme.colors.subjects.english;
-  if (lower.includes("histoire") || lower.includes("geo")) return theme.colors.subjects.history;
-  if (lower.includes("sport") || lower.includes("eps")) return theme.colors.subjects.sport;
-  if (lower.includes("philo")) return theme.colors.subjects.philosophy;
-  if (lower.includes("intervention")) return theme.colors.subjects.intervention;
-  return theme.colors.subjects.intervention;
-}
+
 
 function extractTeacherName(label: string): string {
   const parts = label.split(" - ");

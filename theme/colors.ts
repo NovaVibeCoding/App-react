@@ -21,7 +21,7 @@ export const colors = {
   subjects: {
     physics: "#9333ea",
     math: "#dc2626",
-    english: "#65a30d",
+    english: "#eeeeeeff",
     history: "#0891b2",
     sport: "#ea580c",
     philosophy: "#0d9488",

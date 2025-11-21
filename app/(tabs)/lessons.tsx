@@ -10,6 +10,90 @@ import type { Lesson } from "../../services/pronote.types";
 import QuizModal from "../../components/QuizModal";
 import { generateQuizToutes } from "../../services/gemini.api";
 import type { QuizResponse } from "../../services/gemini.types";
+import { useDynamicSubjectColor } from "../../utils/getDynamicSubjectColor";
+
+function LessonCardItem({ lesson, lessonId, isExpanded, hasContent, onPress }: {
+  lesson: Lesson;
+  lessonId: string;
+  isExpanded: boolean;
+  hasContent: boolean;
+  onPress: () => void;
+}) {
+  const borderColor = useDynamicSubjectColor(lesson.subjectLabel);
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.lessonCard,
+        { borderLeftColor: borderColor },
+        pressed && styles.lessonCardPressed
+      ]}
+    >
+      <View style={styles.lessonHeader}>
+        <View style={styles.lessonTopRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.lessonSubject} numberOfLines={1}>
+              {lesson.subjectLabel}
+            </Text>
+            {lesson.content?.title && (
+              <Text style={styles.lessonTitle} numberOfLines={1}>
+                {lesson.content.title}
+              </Text>
+            )}
+          </View>
+          
+          {lesson.canceled && (
+            <View style={styles.canceledBadge}>
+              <Text style={styles.canceledText}>Annulé</Text>
+            </View>
+          )}
+        </View>
+
+        {lesson.content?.description && !isExpanded && (
+          <Text style={styles.lessonDescriptionPreview} numberOfLines={2}>
+            {lesson.content.description}
+          </Text>
+        )}
+
+        <View style={styles.lessonMeta}>
+          <Text style={styles.lessonTime}>
+            {lesson.start} - {lesson.end}
+          </Text>
+          {lesson.room && (
+            <>
+              <Text style={styles.lessonDot}>•</Text>
+              <Text style={styles.lessonRoom}>{lesson.room}</Text>
+            </>
+          )}
+        </View>
+      </View>
+
+      {hasContent && (
+        <View style={styles.expandContainer}>
+          {isExpanded ? (
+            <ChevronUp size={20} color={theme.colors.text.secondary} />
+          ) : (
+            <ChevronDown size={20} color={theme.colors.text.secondary} />
+          )}
+        </View>
+      )}
+
+      {isExpanded && hasContent && Boolean(lesson.content?.description) && (
+        <View style={styles.contentContainer}>
+          <View style={styles.contentDivider} />
+          
+          <View style={styles.contentSection}>
+            <Text style={styles.contentLabel}>Description complète</Text>
+            <Text style={styles.contentDescription}>
+              {lesson.content?.description || ""}
+            </Text>
+          </View>
+        </View>
+      )}
+    </Pressable>
+  );
+}
 
 export default function Lessons() {
   const insets = useSafeAreaInsets();
@@ -149,81 +233,17 @@ export default function Lessons() {
                 {group.lessons.map((lesson, idx) => {
                   const lessonId = `${lesson.date}-${lesson.start}-${lesson.subjectId}-${idx}`;
                   const isExpanded = expandedIds.has(lessonId);
-                  const hasContent = lesson.content?.title || lesson.content?.description;
-                  const borderColor = getSubjectColor(lesson.subjectLabel);
+                  const hasContent = Boolean(lesson.content?.title || lesson.content?.description);
 
                   return (
-                    <Pressable
+                    <LessonCardItem
                       key={lessonId}
+                      lesson={lesson}
+                      lessonId={lessonId}
+                      isExpanded={isExpanded}
+                      hasContent={hasContent}
                       onPress={() => hasContent && toggleExpand(lessonId)}
-                      style={({ pressed }) => [
-                        styles.lessonCard,
-                        { borderLeftColor: borderColor },
-                        pressed && styles.lessonCardPressed
-                      ]}
-                    >
-                      <View style={styles.lessonHeader}>
-                        <View style={styles.lessonTopRow}>
-                          <View style={{ flex: 1 }}>
-                            <Text style={styles.lessonSubject} numberOfLines={1}>
-                              {lesson.subjectLabel}
-                            </Text>
-                            {lesson.content?.title && (
-                              <Text style={styles.lessonTitle} numberOfLines={1}>
-                                {lesson.content.title}
-                              </Text>
-                            )}
-                          </View>
-                          
-                          {lesson.canceled && (
-                            <View style={styles.canceledBadge}>
-                              <Text style={styles.canceledText}>Annulé</Text>
-                            </View>
-                          )}
-                        </View>
-
-                        {lesson.content?.description && !isExpanded && (
-                          <Text style={styles.lessonDescriptionPreview} numberOfLines={2}>
-                            {lesson.content.description}
-                          </Text>
-                        )}
-
-                        <View style={styles.lessonMeta}>
-                          <Text style={styles.lessonTime}>
-                            {lesson.start} - {lesson.end}
-                          </Text>
-                          {lesson.room && (
-                            <>
-                              <Text style={styles.lessonDot}>•</Text>
-                              <Text style={styles.lessonRoom}>{lesson.room}</Text>
-                            </>
-                          )}
-                        </View>
-                      </View>
-
-                      {hasContent && (
-                        <View style={styles.expandContainer}>
-                          {isExpanded ? (
-                            <ChevronUp size={20} color={theme.colors.text.secondary} />
-                          ) : (
-                            <ChevronDown size={20} color={theme.colors.text.secondary} />
-                          )}
-                        </View>
-                      )}
-
-                      {isExpanded && hasContent && lesson.content?.description && (
-                        <View style={styles.contentContainer}>
-                          <View style={styles.contentDivider} />
-                          
-                          <View style={styles.contentSection}>
-                            <Text style={styles.contentLabel}>Description complète</Text>
-                            <Text style={styles.contentDescription}>
-                              {lesson.content.description}
-                            </Text>
-                          </View>
-                        </View>
-                      )}
-                    </Pressable>
+                    />
                   );
                 })}
               </View>
@@ -243,20 +263,7 @@ export default function Lessons() {
   );
 }
 
-function getSubjectColor(subject: string): string {
-  const lower = subject.toLowerCase();
-  if (lower.includes("physique") || lower.includes("chimie")) return theme.colors.subjects.physics;
-  if (lower.includes("math")) return theme.colors.subjects.math;
-  if (lower.includes("anglais") || lower.includes("english")) return theme.colors.subjects.english;
-  if (lower.includes("histoire") || lower.includes("geo")) return theme.colors.subjects.history;
-  if (lower.includes("sport") || lower.includes("eps")) return theme.colors.subjects.sport;
-  if (lower.includes("philo")) return theme.colors.subjects.philosophy;
-  if (lower.includes("espagnol")) return theme.colors.subjects.spanish;
-  if (lower.includes("dnl")) return theme.colors.subjects.dnl;
-  if (lower.includes("scientifique")) return theme.colors.subjects.science;
-  if (lower.includes("intervention")) return theme.colors.subjects.intervention;
-  return theme.colors.subjects.default;
-}
+
 
 function formatDateHeader(dateStr: string): string {
   const date = new Date(dateStr);

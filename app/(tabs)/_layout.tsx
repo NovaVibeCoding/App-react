@@ -1,51 +1,97 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Stack } from "expo-router";
-import * as SplashScreen from "expo-splash-screen";
-import React, { useEffect } from "react";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { View } from "react-native";
-import { theme } from "../theme";
+import { Tabs } from "expo-router";
+import { Home, Calendar, BookOpen, CheckSquare, PieChart } from "lucide-react-native";
+import React from "react";
+import { theme } from "../../theme";
+import { Platform } from "react-native";
 
-SplashScreen.preventAutoHideAsync();
-
-const queryClient = new QueryClient();
-
-function RootLayoutNav() {
+export default function TabLayout() {
   return (
-    <Stack
+    <Tabs
       screenOptions={{
-        headerBackTitle: "Back",
-        headerStyle: {
-          backgroundColor: theme.colors.bg.light,
+        tabBarActiveTintColor: theme.colors.brand.primary,
+        tabBarInactiveTintColor: theme.colors.text.secondary,
+        headerShown: false,
+        tabBarStyle: {
+          backgroundColor: "rgba(10, 10, 10, 0.95)",
+          borderTopColor: "transparent",
+          borderTopWidth: 0,
+          height: Platform.OS === "ios" ? 85 : 65,
+          paddingBottom: Platform.OS === "ios" ? 25 : 10,
+          paddingTop: 10,
         },
-        headerTintColor: theme.colors.text.primary,
-        headerTitleStyle: {
-          fontWeight: "700" as const,
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: "600" as const,
         },
-        contentStyle: {
-          backgroundColor: theme.colors.bg.light,
-        },
+        unmountOnBlur: false,
+        lazy: true,
       }}
     >
-      <Stack.Screen name="index" options={{ headerShown: false }} />
-      <Stack.Screen name="login" options={{ headerShown: false }} />
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-    </Stack>
-  );
-}
-
-export default function RootLayout() {
-  useEffect(() => {
-    SplashScreen.hideAsync();
-  }, []);
-
-  return (
-    <QueryClientProvider client={queryClient}>
-      <GestureHandlerRootView style={{ flex: 1 }}>
-        <View style={{ flex: 1, backgroundColor: theme.colors.bg.light }}>
-          <RootLayoutNav />
-        </View>
-      </GestureHandlerRootView>
-    </QueryClientProvider>
+      <Tabs.Screen
+        name="dashboard"
+        options={{
+          title: "Accueil",
+          tabBarIcon: ({ color, focused }) => (
+            <Home 
+              color={color} 
+              size={focused ? 26 : 24} 
+              fill={focused ? color : "none"}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="planning"
+        options={{
+          title: "Planning",
+          tabBarIcon: ({ color, focused }) => (
+            <Calendar 
+              color={color} 
+              size={focused ? 26 : 24}
+              fill={focused ? color : "none"}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="lessons"
+        options={{
+          title: "Cours",
+          tabBarIcon: ({ color, focused }) => (
+            <BookOpen 
+              color={color} 
+              size={focused ? 26 : 24}
+              fill={focused ? color : "none"}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="homework"
+        options={{
+          title: "Tâches",
+          tabBarIcon: ({ color, focused }) => (
+            <CheckSquare 
+              color={color} 
+              size={focused ? 26 : 24}
+              fill={focused ? color : "none"}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="grades"
+        options={{
+          title: "Notes",
+          tabBarIcon: ({ color, focused }) => (
+            <PieChart 
+              color={color} 
+              size={focused ? 26 : 24}
+              fill={focused ? color : "none"}
+            />
+          ),
+        }}
+      />
+    </Tabs>
   );
 }

@@ -1,23 +1,29 @@
-import { View, ScrollView, StyleSheet, RefreshControl, Pressable } from "react-native";
+import { View, ScrollView, StyleSheet, RefreshControl, Pressable, Alert } from "react-native";
 import { usePronoteStore } from "../../stores/pronote.store";
 import { Text } from "../../ui/Text";
 import { theme } from "../../theme";
 import { useState, useMemo } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { PlayCircle, BookOpen, ListTodo, TrendingUp } from "lucide-react-native";
+import { PlayCircle, BookOpen, ListTodo, TrendingUp, LogOut, Settings } from "lucide-react-native";
 import type { Lesson, Homework } from "../../services/pronote.types";
 import QuizModal from "../../components/QuizModal";
-import { generateQuizDuJour } from "../../services/gemini.api";
+import { generateQuizDuJour, AIGenerationError, fallbackToCloud, type AIErrorType } from "../../services/ai.api";
 import type { QuizResponse } from "../../services/gemini.types";
+import { useRouter } from "expo-router";
+import { SwipeNavigation } from "../../components/SwipeNavigation";
+import LocalAIFallbackModal from "../../components/LocalAIFallbackModal";
 
 export default function Dashboard() {
   const insets = useSafeAreaInsets();
-  const { data, refresh } = usePronoteStore();
+  const { data, refresh, clear } = usePronoteStore();
+  const router = useRouter();
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [quizModalVisible, setQuizModalVisible] = useState<boolean>(false);
   const [quiz, setQuiz] = useState<QuizResponse | null>(null);
   const [quizLoading, setQuizLoading] = useState<boolean>(false);
   const [quizError, setQuizError] = useState<string | null>(null);
+  const [fallbackModalVisible, setFallbackModalVisible] = useState<boolean>(false);
+  const [fallbackErrorType, setFallbackErrorType] = useState<AIErrorType>(null);
   
   const average = useMemo(() => {
     const periods = data?.notes.periods ?? [];
@@ -114,17 +120,56 @@ export default function Dashboard() {
         throw new Error("Aucun cours disponible pour générer le quiz");
       }
       
-      const quizData = await generateQuizDuJour(allLessons);
-      setQuiz(quizData);
+      const result = await generateQuizDuJour(allLessons);
+      setQuiz(result.data);
+      if (result.usedLocal) {
+        console.log("[Dashboard] Used local AI successfully");
+      }
     } catch (error: any) {
       console.error("[Dashboard] Quiz generation error:", error);
-      setQuizError(error?.message || "Erreur lors de la génération du quiz");
+      
+      if (error instanceof AIGenerationError && error.shouldFallback) {
+        setFallbackErrorType(error.errorType);
+        setQuizModalVisible(false);
+        setFallbackModalVisible(true);
+      } else {
+        setQuizError(error?.message || "Erreur lors de la génération du quiz");
+      }
     } finally {
       setQuizLoading(false);
     }
   }
 
+  async function handleSwitchToCloud() {
+    console.log("[Dashboard] Switching to cloud AI");
+    setFallbackModalVisible(false);
+    await fallbackToCloud();
+    setTimeout(() => handleQuizDuJour(), 300);
+  }
+
+  async function handleLogout() {
+    Alert.alert(
+      "Déconnexion",
+      "Êtes-vous sûr de vouloir vous déconnecter ?",
+      [
+        {
+          text: "Annuler",
+          style: "cancel",
+        },
+        {
+          text: "Déconnexion",
+          style: "destructive",
+          onPress: async () => {
+            await clear();
+            router.replace("/login");
+          },
+        },
+      ]
+    );
+  }
+
   return (
+    <SwipeNavigation currentRoute="/dashboard">
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -139,8 +184,20 @@ export default function Dashboard() {
       >
         <View style={styles.content}>
           <View style={styles.headerSection}>
-            <Text style={styles.greeting}>Bonjour 👋</Text>
-            <Text style={styles.subgreeting}>SCIENCE FACTOR</Text>
+            <View style={styles.headerTop}>
+              <View>
+                <Text style={styles.greeting}>Bonjour 👋</Text>
+                <Text style={styles.subgreeting}>SCIENCE FACTOR</Text>
+              </View>
+              <View style={styles.headerButtons}>
+                <Pressable onPress={() => router.push("/settings")} style={styles.settingsButton}>
+                  <Settings size={20} color={theme.colors.text.secondary} />
+                </Pressable>
+                <Pressable onPress={handleLogout} style={styles.logoutButton}>
+                  <LogOut size={20} color={theme.colors.text.secondary} />
+                </Pressable>
+              </View>
+            </View>
           </View>
 
           <AverageCard average={average} />
@@ -162,7 +219,15 @@ export default function Dashboard() {
         loading={quizLoading}
         error={quizError}
       />
+      
+      <LocalAIFallbackModal
+        visible={fallbackModalVisible}
+        onClose={() => setFallbackModalVisible(false)}
+        onSwitchToCloud={handleSwitchToCloud}
+        errorType={fallbackErrorType}
+      />
     </View>
+    </SwipeNavigation>
   );
 }
 
@@ -291,6 +356,11 @@ const styles = StyleSheet.create({
   headerSection: {
     marginBottom: 8,
   },
+  headerTop: {
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'flex-start' as const,
+  },
   greeting: {
     fontSize: 32,
     fontWeight: "700" as const,
@@ -302,6 +372,24 @@ const styles = StyleSheet.create({
     color: theme.colors.text.secondary,
     marginTop: 4,
     letterSpacing: -0.2,
+  },
+  headerButtons: {
+    flexDirection: 'row' as const,
+    gap: 8,
+  },
+  settingsButton: {
+    padding: 8,
+    backgroundColor: theme.colors.card.light,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  logoutButton: {
+    padding: 8,
+    backgroundColor: theme.colors.card.light,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
   },
   averageCard: {
     backgroundColor: theme.colors.card.light,

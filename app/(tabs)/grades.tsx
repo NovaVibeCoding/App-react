@@ -6,6 +6,55 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { theme } from "../../theme";
 import EmptyState from "../../components/EmptyState";
 import SimpleLineGraph from "../../components/SimpleLineGraph";
+import { useDynamicSubjectColor } from "../../utils/getDynamicSubjectColor";
+
+type SubjectGrade = {
+  subjectId: string;
+  subjectLabel: string;
+  grades: any[];
+};
+
+function SubjectGradeCard({ subject }: { subject: SubjectGrade }) {
+  const subjectAvg = calculateSubjectAverage(subject.grades);
+  const subjectColor = useDynamicSubjectColor(subject.subjectLabel);
+
+  return (
+    <View style={[styles.subjectCard, { borderLeftColor: subjectColor, borderLeftWidth: 4 }]}>
+      <View style={styles.subjectHeader}>
+        <Text style={styles.subjectName}>{subject.subjectLabel}</Text>
+        <Text style={[styles.subjectAverage, { color: subjectColor }]}>
+          {subjectAvg.toFixed(2)}/20
+        </Text>
+      </View>
+      
+      <View style={styles.gradesList}>
+        {subject.grades.map((grade, gIdx) => (
+          <View key={`grade-${gIdx}`} style={styles.gradeItem}>
+            <View style={styles.gradeHeader}>
+              <Text style={styles.gradeTitle} numberOfLines={1}>
+                {grade.comment || `Note ${gIdx + 1}`}
+              </Text>
+              {grade.date && (
+                <Text style={styles.gradeDate}>
+                  {formatDate(grade.date)}
+                </Text>
+              )}
+            </View>
+            <View style={styles.gradeValueRow}>
+              <View style={[styles.gradeValueDot, { backgroundColor: subjectColor }]} />
+              <Text style={styles.gradeValue}>
+                {grade.value ?? "—"}/{grade.outOf ?? "20"}
+              </Text>
+              {grade.coefficient && grade.coefficient !== 1 && (
+                <Text style={styles.gradeCoef}>coef. {grade.coefficient}</Text>
+              )}
+            </View>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
 
 export default function Grades() {
   const insets = useSafeAreaInsets();
@@ -134,47 +183,9 @@ export default function Grades() {
           <Text style={styles.sectionTitle}>Par Matière</Text>
           {gradesBySubject.length > 0 ? (
             <View style={styles.subjectsList}>
-              {gradesBySubject.map((subject) => {
-                const subjectAvg = calculateSubjectAverage(subject.grades);
-                const subjectColor = getSubjectColor(subject.subjectLabel);
-                
-                return (
-                  <View key={subject.subjectId} style={[styles.subjectCard, { borderLeftColor: subjectColor, borderLeftWidth: 4 }]}>
-                    <View style={styles.subjectHeader}>
-                      <Text style={styles.subjectName}>{subject.subjectLabel}</Text>
-                      <Text style={[styles.subjectAverage, { color: subjectColor }]}>
-                        {subjectAvg.toFixed(2)}/20
-                      </Text>
-                    </View>
-                    
-                    <View style={styles.gradesList}>
-                      {subject.grades.map((grade, gIdx) => (
-                        <View key={`grade-${gIdx}`} style={styles.gradeItem}>
-                          <View style={styles.gradeHeader}>
-                            <Text style={styles.gradeTitle} numberOfLines={1}>
-                              {grade.comment || `Note ${gIdx + 1}`}
-                            </Text>
-                            {grade.date && (
-                              <Text style={styles.gradeDate}>
-                                {formatDate(grade.date)}
-                              </Text>
-                            )}
-                          </View>
-                          <View style={styles.gradeValueRow}>
-                            <View style={[styles.gradeValueDot, { backgroundColor: subjectColor }]} />
-                            <Text style={styles.gradeValue}>
-                              {grade.value ?? "—"}/{grade.outOf ?? "20"}
-                            </Text>
-                            {grade.coefficient && grade.coefficient !== 1 && (
-                              <Text style={styles.gradeCoef}>coef. {grade.coefficient}</Text>
-                            )}
-                          </View>
-                        </View>
-                      ))}
-                    </View>
-                  </View>
-                );
-              })}
+              {gradesBySubject.map((subject) => (
+                <SubjectGradeCard key={subject.subjectId} subject={subject} />
+              ))}
             </View>
           ) : (
             <EmptyState title="Aucune note" subtitle="Connectez-vous pour voir vos notes" />
@@ -202,19 +213,7 @@ function calculateSubjectAverage(grades: any[]): number {
   return count > 0 ? total / count : 0;
 }
 
-function getSubjectColor(subject: string): string {
-  const lower = subject.toLowerCase();
-  if (lower.includes("physique") || lower.includes("chimie")) return theme.colors.subjects.physics;
-  if (lower.includes("math")) return theme.colors.subjects.math;
-  if (lower.includes("anglais") || lower.includes("english")) return theme.colors.subjects.english;
-  if (lower.includes("histoire") || lower.includes("geo")) return theme.colors.subjects.history;
-  if (lower.includes("sport") || lower.includes("eps")) return theme.colors.subjects.sport;
-  if (lower.includes("philo")) return theme.colors.subjects.philosophy;
-  if (lower.includes("espagnol")) return theme.colors.subjects.spanish;
-  if (lower.includes("dnl")) return theme.colors.subjects.dnl;
-  if (lower.includes("scientifique")) return theme.colors.subjects.science;
-  return theme.colors.subjects.default;
-}
+
 
 function formatDate(date: string): string {
   const d = new Date(date);

@@ -8,8 +8,10 @@ import { CheckCircle2, Circle, Lightbulb } from "lucide-react-native";
 import EmptyState from "../../components/EmptyState";
 import type { Homework } from "../../services/pronote.types";
 import HelpIAModal from "../../components/HelpIAModal";
-import { generateHelpIA } from "../../services/gemini.api";
+import { generateHelpIA, AIGenerationError, fallbackToCloud, type AIErrorType } from "../../services/ai.api";
 import type { HelpIAResponse } from "../../services/gemini.types";
+import LocalAIFallbackModal from "../../components/LocalAIFallbackModal";
+import { useDynamicSubjectColor } from "../../utils/getDynamicSubjectColor";
 
 export default function HomeworkPage() {
   const insets = useSafeAreaInsets();
@@ -19,6 +21,8 @@ export default function HomeworkPage() {
   const [helpLoading, setHelpLoading] = useState<boolean>(false);
   const [helpError, setHelpError] = useState<string | null>(null);
   const [currentHomework, setCurrentHomework] = useState<Homework | null>(null);
+  const [fallbackModalVisible, setFallbackModalVisible] = useState<boolean>(false);
+  const [fallbackErrorType, setFallbackErrorType] = useState<AIErrorType>(null);
   
   const groupedHomework = useMemo(() => {
     const homework = data?.homework_next7.homework ?? [];
@@ -58,13 +62,33 @@ export default function HomeworkPage() {
     setHelp(null);
     
     try {
-      const helpData = await generateHelpIA(homework);
-      setHelp(helpData);
+      const result = await generateHelpIA(homework);
+      setHelp(result.data);
+      if (result.usedLocal) {
+        console.log("[Homework] Used local AI successfully");
+      }
     } catch (error: any) {
       console.error("[Homework] Help IA generation error:", error);
-      setHelpError(error?.message || "Erreur lors de la génération de l'aide");
+      
+      if (error instanceof AIGenerationError && error.shouldFallback) {
+        setFallbackErrorType(error.errorType);
+        setHelpModalVisible(false);
+        setFallbackModalVisible(true);
+      } else {
+        setHelpError(error?.message || "Erreur lors de la génération de l'aide");
+      }
     } finally {
       setHelpLoading(false);
+    }
+  }
+
+  async function handleSwitchToCloud() {
+    console.log("[Homework] Switching to cloud AI");
+    setFallbackModalVisible(false);
+    await fallbackToCloud();
+    
+    if (currentHomework) {
+      setTimeout(() => handleHelpIA(currentHomework), 300);
     }
   }
 
@@ -113,12 +137,19 @@ export default function HomeworkPage() {
         error={helpError}
         homeworkTitle={currentHomework?.title || currentHomework?.description || "Sans titre"}
       />
+      
+      <LocalAIFallbackModal
+        visible={fallbackModalVisible}
+        onClose={() => setFallbackModalVisible(false)}
+        onSwitchToCloud={handleSwitchToCloud}
+        errorType={fallbackErrorType}
+      />
     </View>
   );
 }
 
 function HomeworkItem({ homework, onHelpPress }: { homework: Homework; onHelpPress: (homework: Homework) => void }) {
-  const borderColor = getSubjectColor(homework.subjectLabel);
+  const borderColor = useDynamicSubjectColor(homework.subjectLabel);
   const statusText = homework.done ? "Fait" : "À faire";
   const statusColor = homework.done ? theme.colors.success : theme.colors.warning;
 
@@ -161,17 +192,7 @@ function HomeworkItem({ homework, onHelpPress }: { homework: Homework; onHelpPre
   );
 }
 
-function getSubjectColor(subject: string): string {
-  const lower = subject.toLowerCase();
-  if (lower.includes("physique") || lower.includes("chimie")) return theme.colors.subjects.physics;
-  if (lower.includes("math")) return theme.colors.subjects.math;
-  if (lower.includes("anglais") || lower.includes("english")) return theme.colors.subjects.english;
-  if (lower.includes("histoire") || lower.includes("geo")) return theme.colors.subjects.history;
-  if (lower.includes("sport") || lower.includes("eps")) return theme.colors.subjects.sport;
-  if (lower.includes("philo")) return theme.colors.subjects.philosophy;
-  if (lower.includes("espagnol")) return theme.colors.subjects.spanish;
-  return theme.colors.subjects.default;
-}
+
 
 function formatDateHeader(dateStr: string): string {
   if (dateStr === "Sans date") return dateStr;
